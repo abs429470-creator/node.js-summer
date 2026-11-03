@@ -48,8 +48,10 @@ The project follows a layered architecture:
 All endpoints under `/courses` and `/students` require an `auth-key` header:
 
 ```
-auth-key: my-secret-auth-key-2024
+auth-key: <your-auth-key>
 ```
+
+> **Note:** replace `<your-auth-key>` with the value of `AUTH_KEY` from your own `.env` file.
 
 Requests without a valid key receive a `401 Unauthorized` response.
 
@@ -125,7 +127,7 @@ The server starts on `http://localhost:4000` (the port is read from `PORT` in `.
 ### Get all courses (with auth)
 
 ```bash
-curl -H "auth-key: my-secret-auth-key-2024" http://localhost:4000/courses
+curl -H "auth-key: <your-auth-key>" http://localhost:4000/courses
 ```
 
 ### Create a course
@@ -133,7 +135,7 @@ curl -H "auth-key: my-secret-auth-key-2024" http://localhost:4000/courses
 ```bash
 curl -X POST \
   -H "Content-Type: application/json" \
-  -H "auth-key: my-secret-auth-key-2024" \
+  -H "auth-key: <your-auth-key>" \
   -d '{"name":"History","description":"World history overview"}' \
   http://localhost:4000/courses
 ```
@@ -142,7 +144,7 @@ curl -X POST \
 
 ```bash
 curl -X POST \
-  -H "auth-key: my-secret-auth-key-2024" \
+  -H "auth-key: <your-auth-key>" \
   http://localhost:4000/students/100000009/courses/14
 ```
 

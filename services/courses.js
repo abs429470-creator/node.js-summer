@@ -1,22 +1,41 @@
 import { readCourses, writeCourses } from '../data/courses.js';
 import { readStudents, writeStudents } from '../data/students.js';
+import { AppError } from './errors.js';
+import { has, requireString } from './validation.js';
+
+// השדות המותרים בעדכון קורס — מונע "שמירה שקטה" של שדות עם שגיאת כתיב
+const ALLOWED_FIELDS = new Set(['name', 'description']);
+
+// דוחה שדות שאינם קיימים במודל (למשל { nmae: 'x' } לא יישמר בשקט)
+function rejectUnknownFields(updates) {
+    const unknown = Object.keys(updates).filter(key => !ALLOWED_FIELDS.has(key));
+    if (unknown.length > 0) {
+        throw new AppError(400, `Unknown field(s): ${unknown.join(', ')}`, { unknownFields: unknown });
+    }
+}
 
 // Returns all courses
 export function getAllCourses() {
     return readCourses();
 }
 
-// Returns a single course by ID, or an error object
+// Returns a single course by ID, or throws 404
 export async function getCourse(id) {
     const courses = await readCourses();
     const course = courses.find(c => c.id === id);
-    if (!course) return { error: 'Course not found', id };
+    if (!course) throw new AppError(404, 'Course not found', { id });
     return course;
 }
 
 // Creates a new course. `name` is required. Auto-generates the lowest available ID.
-export async function createCourse({ name, description }) {
-    if (!name || name.trim() === '') return { error: 'Name is required' };
+export async function createCourse(payload) {
+    // A request without Content-Type: application/json arrives with body === undefined.
+    // That is a client input error (400), not a server bug (500).
+    if (payload === undefined || payload === null) {
+        throw new AppError(400, 'Request body is required');
+    }
+    const name = requireString(payload.name, 'name');
+    const description = has(payload, 'description') ? requireString(payload.description, 'description') : '';
 
     const courses = await readCourses();
 
@@ -24,26 +43,27 @@ export async function createCourse({ name, description }) {
     let newId = 1;
     while (existingIds.has(newId)) newId++;
 
-    const course = {
-        id: String(newId),
-        name,
-        description: description || ''
-    };
+    const course = { id: String(newId), name, description };
 
     courses.push(course);
     await writeCourses(courses);
     return course;
 }
 
-// Fully replaces an existing course (PUT). `name` is required.
-export async function updateCourse(id, { name, description }) {
+// Fully replaces an existing course (PUT). Every field is required — PUT means full replacement.
+export async function updateCourse(id, payload) {
     const courses = await readCourses();
     const course = courses.find(c => c.id === id);
-    if (!course) return { error: 'Course not found', id };
-    if (!name || name.trim() === '') return { error: 'Name is required' };
+    if (!course) throw new AppError(404, 'Course not found', { id });
+
+    if (payload === undefined || payload === null) {
+        throw new AppError(400, 'Request body is required');
+    }
+    const name = requireString(payload.name, 'name');
+    const description = requireString(payload.description, 'description');
 
     course.name = name;
-    course.description = description || '';
+    course.description = description;
     await writeCourses(courses);
     return course;
 }
@@ -52,17 +72,15 @@ export async function updateCourse(id, { name, description }) {
 export async function patchCourse(id, updates) {
     const courses = await readCourses();
     const course = courses.find(c => c.id === id);
-    if (!course) return { error: 'Course not found', id };
+    if (!course) throw new AppError(404, 'Course not found', { id });
 
-    // Update name only if it was sent
-    if (updates.name !== undefined && updates.name !== null) {
-        if (updates.name.trim() === '') return { error: 'Name cannot be empty' };
-        course.name = updates.name;
+    rejectUnknownFields(updates);
+
+    if (has(updates, 'name')) {
+        course.name = requireString(updates.name, 'name');
     }
-
-    // Update description only if it was sent
-    if (updates.description !== undefined) {
-        course.description = updates.description;
+    if (has(updates, 'description')) {
+        course.description = requireString(updates.description, 'description');
     }
 
     await writeCourses(courses);
@@ -73,7 +91,7 @@ export async function patchCourse(id, updates) {
 export async function deleteCourse(id) {
     const courses = await readCourses();
     const index = courses.findIndex(c => c.id === id);
-    if (index === -1) return { error: 'Course not found', id };
+    if (index === -1) throw new AppError(404, 'Course not found', { id });
 
     const deleted = courses.splice(index, 1)[0];
     await writeCourses(courses);
