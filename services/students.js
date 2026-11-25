@@ -50,6 +50,10 @@ export async function getStudent(id) {
 
 // Creates a new student. fullName, birthDate, and id are all required. ID must be a valid and unique Israeli ID number.
 export async function createStudent(payload) {
+    // Same as createCourse: no body (missing Content-Type) is a client error, not a 500
+    if (payload === undefined || payload === null) {
+        throw new AppError(400, 'Request body is required');
+    }
     const fullName = requireString(payload.fullName, 'fullName');
     const birthDate = requireString(payload.birthDate, 'birthDate');
     const id = requireIsraeliId(payload.id);
