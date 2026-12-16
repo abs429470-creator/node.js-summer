@@ -96,6 +96,11 @@ export async function patchStudent(id, updates) {
     const student = students.find(s => s.id === id);
     if (!student) throw new AppError(404, 'Student not found', { id });
 
+    // No body (missing Content-Type) → Object.keys(undefined) would throw TypeError → 500
+    if (updates === undefined || updates === null) {
+        throw new AppError(400, 'Request body is required');
+    }
+
     rejectUnknownFields(updates);
 
     if (has(updates, 'fullName')) {
